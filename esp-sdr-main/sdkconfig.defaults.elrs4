@@ -1,0 +1,2 @@
+# Receive ExpressLRS 4.x instead of 3.x. Use it after the other defaults files.
+CONFIG_ELRS_VERSION=4

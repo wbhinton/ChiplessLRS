@@ -54,6 +54,7 @@ static void output_packet(const uint16_t fresh[ELRS_CHANNELS], int dbm, unsigned
     uint16_t all[CRSF_CHANNELS];
     for (unsigned i = 0; i < CRSF_CHANNELS; i++)
         all[i] = output.channel[i] ? output.channel[i] : i < ELRS_CHANNELS ? CRSF_LOW : CRSF_MIDDLE;
+    if (ELRS_VERSION > 3) all[13] = all[4]; /* receivers with 4.x repeat the arm switch there */
     crsf_link_channels(all, dbm, quality);
     uint8_t frame[CRSF_CHANNELS_FRAME];
     crsf_channels_frame(frame, all);

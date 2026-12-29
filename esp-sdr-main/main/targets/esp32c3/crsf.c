@@ -1,9 +1,10 @@
-/* See crsf.h. Follows SerialCRSF.cpp and crsf_protocol.h of ExpressLRS 3.5.5. */
+/* See crsf.h. Follows SerialCRSF.cpp and crsf_protocol.h of ExpressLRS 3.5.5 and 4.1.0. */
 #include "crsf.h"
+#include "elrs_link.h"
 
 #include <string.h>
 
-#define RATE_250HZ  7    /* expresslrs_RFrates_e */
+#define RATE_250HZ  (ELRS_VERSION == 3 ? 7 : 27) /* expresslrs_RFrates_e */
 #define SENSITIVITY (-108) /* dBm, of ExpressLRS at 250 Hz */
 
 /* Address, length, type, the payload that is already there, checksum of the type and payload. */

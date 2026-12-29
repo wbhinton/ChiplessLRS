@@ -147,6 +147,25 @@ idf.py -B build-c3 -DSDKCONFIG=build-c3/sdkconfig -DIDF_TARGET=esp32c3 build
 Flash `build-c3/esp_sdr.bin` to 0x10000. The released C3 image was built with GCC 14 and newlib.
 The toolchain that ESP-IDF 6.2 installs has not been tried for it.
 
+### ExpressLRS 4.x
+
+The images in `release/` receive ExpressLRS 3.x. A transmitter with 4.x uses other packets and another
+hop sequence, and needs a firmware built for it: add `sdkconfig.defaults.elrs4` to the defaults files,
+and use another build folder. For the ESP32-S3 with servo PWM:
+
+```
+idf.py -B build-elrs4 -DSDKCONFIG=build-elrs4/sdkconfig -DIDF_TARGET=esp32s3 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.iqb;sdkconfig.defaults.elrs4" build
+```
+
+For the ESP32-C3:
+
+```
+idf.py -B build-c3-elrs4 -DSDKCONFIG=build-c3-elrs4/sdkconfig -DIDF_TARGET=esp32c3 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.elrs4" build
+```
+
+The packet rules are [tested](esp-sdr-main/test/elrs_link/) against the ExpressLRS 4.1.0 source. It has
+not been tried with a transmitter yet.
+
 <details>
 <summary>SHA-256 of the images</summary>
 

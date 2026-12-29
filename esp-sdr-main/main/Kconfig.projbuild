@@ -1,5 +1,13 @@
 menu "ExpressLRS receiver"
 
+    config ELRS_VERSION
+        int "ExpressLRS version of the transmitter"
+        range 3 4
+        default 3
+        help
+            3 for ExpressLRS 3.x, 4 for 4.x. The packets, their CRC and the hop sequence differ, so
+            a receiver built for one cannot hear the other. sdkconfig.defaults.elrs4 selects 4.
+
     choice ELRS_OUTPUT
         prompt "Output of the received channels"
         depends on IDF_TARGET_ESP32S3 && SPIRAM

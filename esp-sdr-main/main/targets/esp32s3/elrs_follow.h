@@ -1,4 +1,4 @@
-/* ELRSHOP: follow an ExpressLRS 3.x transmitter through its hop sequence. Included by
+/* ELRSHOP: follow an ExpressLRS transmitter through its hop sequence. Included by
  * receiver.c. Waits on the sync channel for a sync packet, which gives the hop index and the
  * packet counter (nonce), then retunes and captures a short window for each expected packet.
  *
@@ -104,10 +104,9 @@ static void follow_feed(follow_t *f) {
     wdt_hal_write_protect_enable(&f->watchdog);
 }
 /* Telemetry ratio and switch mode, from a sync packet. */
-static void follow_settings(follow_t *f, const uint8_t *d) {
-    unsigned ratio = d[3] >> 1 & 7; /* 0 off, 1 is 1:128, 7 is 1:2 */
-    f->denominator = ratio ? 1u << (8 - ratio) : 1;
-    f->hybrid = d[3] & 1;
+static void follow_settings(follow_t *f, const elrs_sync_t *sync) {
+    f->denominator = sync->denominator;
+    f->hybrid = sync->hybrid;
 }
 /* Has the host asked to stop? An automatic run leaves the input to the command parser. */
 static bool follow_stop(const follow_t *f) {
@@ -159,13 +158,12 @@ static bool follow_acquire(follow_t *f, int64_t end) {
         for (unsigned i = 0; i < found; i++) {
             const lora_packet_t *p = &packets[i];
             const uint8_t *d = p->data;
-            if (FOLLOW_DEAF || p->failed || (d[0] & 3) != 2 || elrs_check(d, f->uid, f->hop) != 0) continue;
-            if (d[4] != f->uid[1] || d[5] != f->uid[2] || d[1] >= ELRS_HOPS ||
-                f->sequence[d[1]] != ELRS_SYNC_CHANNEL)
-                continue;
-            follow_settings(f, d);
-            f->index = d[1];
-            f->nonce = d[2];
+            elrs_sync_t sync;
+            if (FOLLOW_DEAF || p->failed || (d[0] & 3) != ELRS_SYNC || elrs_check(d, f->uid, f->hop) != 0) continue;
+            if (!elrs_sync(d, f->uid, &sync) || f->sequence[sync.index] != ELRS_SYNC_CHANNEL) continue;
+            follow_settings(f, &sync);
+            f->index = sync.index;
+            f->nonce = sync.nonce;
             f->t = r.start_us + p->start / 2;
             locked = true;
         }
@@ -265,23 +263,25 @@ static bool follow_track(follow_t *f, int64_t end, unsigned pairs) {
         lora_packet_t p;
         bool good = lora_rx_track(rx, (const int8_t *)f->narrow, pairs, (int32_t)(2 * (f->t - r.start_us)), &p) &&
                     !p.failed;
-        int slot = good ? elrs_check(p.data, f->uid, f->hop) : -1;
-        /* RC packets are keyed with their place in the dwell, sync packets carry the counter. */
-        if (slot > 0 && (unsigned)slot - 1 != f->nonce % f->hop) slot = -1;
-        if (slot == 0 && (p.data[0] & 3) == 2 && (p.data[1] != f->index || p.data[2] != f->nonce)) slot = -1;
+        int key = good ? elrs_check(p.data, f->uid, f->hop) : -1;
+        /* RC packets are keyed with their place, sync packets carry the counter. */
+        if (key > 0 && key != elrs_key(f->nonce, f->hop)) key = -1;
+        elrs_sync_t sync;
+        const bool synced = key == 0 && (p.data[0] & 3) == ELRS_SYNC;
+        if (synced && (!elrs_sync(p.data, f->uid, &sync) || sync.index != f->index || sync.nonce != f->nonce)) key = -1;
         unsigned us = (unsigned)(esp_timer_get_time() - done);
         if (us > f->decode_us) f->decode_us = us;
-        if (FOLLOW_DEAF || slot < 0) {
+        if (FOLLOW_DEAF || key < 0) {
             missed++;
             continue;
         }
         missed = 0;
         heard = done;
         follow_led(f, true);
-        if ((p.data[0] & 3) == 0)
+        if ((p.data[0] & 3) == ELRS_RC)
             output_packet(f->channel_out, p.data, f->nonce, f->denominator, f->hybrid);
-        else if ((p.data[0] & 3) == 2)
-            follow_settings(f, p.data);
+        else if (synced)
+            follow_settings(f, &sync);
         f->valid++;
         int64_t seen = r.start_us + p.start / 2;
         char h[64];
